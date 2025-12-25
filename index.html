@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chacona Pentácora — Recorridos · Audio + Contador Proporcional (con Tests)</title>
+<style>
+  :root{--bg:#0b0f14;--panel:#0f1522;--ink:#e7f0ff;--muted:#a6b7cc;--accent1:#73c2ff;--accent2:#ffb14a;--accent3:#7cffcb;--face:#c1c9ff;--stroke:#243252;--ax:#b38cff;--ok:#7cffcb;--warn:#ffb14a;--fail:#ff6b6b}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Segoe UI,Roboto,Helvetica,Arial}
+  .wrap{display:grid;grid-template-rows:auto auto 1fr auto;gap:12px;padding:14px;height:100%}
+  header{display:flex;align-items:center;justify-content:space-between}
+  header h1{margin:0;font-size:18px}
+  header .sub{color:var(--muted);font-size:12px}
+  .toolbar{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  .toolbar .cluster{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .toolbar .cluster::-webkit-scrollbar{display:none}
+  .toolbar .cluster{scrollbar-width:none}
+  /* orden: settings (2) arriba, transporte (1) al medio, meta (3) abajo */
+  .toolbar .cluster:nth-child(2){order:1;justify-content:center}
+  .toolbar .cluster:nth-child(1){order:2;justify-content:center;gap:14px}
+  .toolbar .cluster:nth-child(3){order:3;justify-content:center}
+  #btnPlay{font-size:22px;padding:10px 18px}
+  @media (max-width: 820px){
+    #btnPlay{font-size:28px;padding:14px 24px}
+  }
+  .cluster{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{background:#17233a;color:var(--ink);border:1px solid var(--stroke);padding:8px 12px;border-radius:12px;cursor:pointer}
+  .btn:hover{border-color:#42649f}
+  .legend{display:flex;gap:10px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--stroke);background:#0d1423}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .dot.r1{background:var(--accent1)}
+  .dot.r2{background:var(--accent2)}
+  .dot.r3{background:var(--accent3)}
+  .main{display:grid;grid-template-columns:720px 1fr;gap:12px;min-height:0}
+  @media (max-width: 1024px){
+    .main{grid-template-columns:1fr}
+  }
+  .panel{background:var(--panel);border:1px solid var(--stroke);border-radius:16px;padding:16px;min-height:0}
+  .big{font-size:clamp(40px,8vw,96px);letter-spacing:.5px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lblProp{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(44px,7vw,96px);line-height:1.05} 
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .kv{display:grid;grid-template-columns:220px 1fr;gap:10px;align-items:center} 
+  .pill{padding:10px 14px;border-radius:12px;border:1px solid var(--stroke);background:#0d1423}
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .card{background:#0c1220;border:1px solid var(--stroke);border-radius:12px;padding:12px}
+  .card h3{margin:0 0 6px 0;font-size:14px;color:#d6e6ff}
+  .card .bigletter{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,monospace;font-size:72px;padding:16px 18px;border-radius:12px;display:inline-block}
+  .bigletter.r1{background:rgba(115,194,255,.15);border:1px solid rgba(115,194,255,.35)}
+  .bigletter.r2{background:rgba(255,177,74,.15);border:1px solid rgba(255,177,74,.35)}
+  .bigletter.r3{background:rgba(124,255,203,.15);border:1px solid rgba(124,255,203,.35)}
+  canvas{width:100%;height:100%;display:block;background:radial-gradient(1200px 800px at 50% 30%, rgba(112,193,255,.08), rgba(0,0,0,0));border-radius:12px;flex:1;min-height:260px}
+  @media (max-width: 600px){
+    canvas{min-height:40vh}
+    .chip{padding:4px 8px}
+  }
+  @media (orientation: landscape) and (max-height: 500px){
+    canvas{min-height:30vh}
+  }
+  .dock{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+  .dockCard{flex:1;display:flex;align-items:center;gap:10px;background:rgba(12,18,32,.85);border:1px solid var(--stroke);border-radius:12px;padding:8px 10px}
+  .dockCard .dockLabel{font-size:14px;color:#d6e6ff;opacity:.9}
+  .dockCard .dockLetter{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,monospace;font-size:42px;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.18)}
+  .dockCard.r1 .dockLetter{background:rgba(115,194,255,.18);border-color:rgba(115,194,255,.45)}
+  .dockCard.r2 .dockLetter{background:rgba(255,177,74,.18);border-color:rgba(255,177,74,.45)}
+  .dockCard.r3 .dockLetter{background:rgba(124,255,203,.18);border-color:rgba(124,255,203,.45)}
+  .timeline{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .dotStep{width:28px;height:28px;border-radius:50%;border:1px solid var(--stroke);display:grid;place-items:center;cursor:pointer;color:var(--muted);position:relative;font-size:14px}
+  .dotStep.active{background:#16233b;color:#e8f2ff;border-color:#5a7fc3}
+  .dotStep.comp::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px dashed var(--ax)}
+  .hint{color:var(--muted);font-size:15px}
+  .mixer{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .strip{background:#0c1220;border:1px solid var(--stroke);border-radius:12px;padding:12px}
+  .strip h4{margin:0 0 8px 0;font-size:14px;color:#d6e6ff}
+  .strip label{display:block;font-size:13px;color:#bcd2f1;margin:6px 0 2px}
+  select,input[type=range],input[type=number]{width:100%;background:#17233a;color:var(--ink);border:1px solid var(--stroke);border-radius:8px;padding:8px}
+  .mutebtn{margin-top:6px;width:100%}
+  .bar{height:24px;background:#0a1222;border:1px solid var(--stroke);border-radius:10px;overflow:hidden}
+  .fill{height:100%;background:linear-gradient(90deg,var(--ok),var(--warn));width:0}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:30}
+  .modal .box{width:min(960px,92vw);max-height:80vh;overflow:auto;background:rgba(15,21,34,.92);border:1px solid var(--stroke);border-radius:16px;padding:20px;backdrop-filter: blur(4px)}
+  .ok{color:var(--ok)}
+  .fail{color:var(--fail)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center}
+  .pill{padding:6px 10px;border-radius:10px;border:1px solid var(--stroke);background:#0d1423}
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .card{background:#0c1220;border:1px solid var(--stroke);border-radius:12px;padding:10px}
+  .card h3{margin:0 0 6px 0;font-size:13px;color:#d6e6ff}
+  .card .bigletter{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,monospace;font-size:72px;padding:16px 18px;border-radius:12px;display:inline-block}
+  .bigletter.r1{background:rgba(115,194,255,.15);border:1px solid rgba(115,194,255,.35)}
+  .bigletter.r2{background:rgba(255,177,74,.15);border:1px solid rgba(255,177,74,.35)}
+  .bigletter.r3{background:rgba(124,255,203,.15);border:1px solid rgba(124,255,203,.35)}
+  canvas{width:100%;height:100%;display:block;background:radial-gradient(1200px 800px at 50% 30%, rgba(112,193,255,.08), rgba(0,0,0,0));border-radius:12px;flex:1;min-height:260px}
+  @media (max-width: 600px){
+    canvas{min-height:40vh}
+  }
+  .timeline{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .dotStep{width:24px;height:24px;border-radius:50%;border:1px solid var(--stroke);display:grid;place-items:center;cursor:pointer;color:var(--muted);position:relative}
+  .dotStep.active{background:#16233b;color:#e8f2ff;border-color:#5a7fc3}
+  .dotStep.comp::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px dashed var(--ax)}
+  .hint{color:var(--muted);font-size:13px}
+  .mixer{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .strip{background:#0c1220;border:1px solid var(--stroke);border-radius:12px;padding:10px}
+  .strip h4{margin:0 0 8px 0;font-size:13px;color:#d6e6ff}
+  .strip label{display:block;font-size:12px;color:#bcd2f1;margin:6px 0 2px}
+  select,input[type=range],input[type=number]{width:100%;background:#17233a;color:var(--ink);border:1px solid var(--stroke);border-radius:8px;padding:6px}
+  .mutebtn{margin-top:6px;width:100%}
+  .bar{height:16px;background:#0a1222;border:1px solid var(--stroke);border-radius:10px;overflow:hidden}
+  .fill{height:100%;background:linear-gradient(90deg,var(--ok),var(--warn));width:0}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:30}
+  .modal .box{width:min(720px,92vw);max-height:80vh;overflow:auto;background:#0f1522;border:1px solid var(--stroke);border-radius:16px;padding:16px}
+  .ok{color:var(--ok)}
+  .fail{color:var(--fail)}
+  /* ===== Mobile fullscreen landscape mode (keeps desktop intact) ===== */
+  .rotateOverlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);z-index:100}
+  .rotateOverlay .box{background:rgba(15,21,34,.92);border:1px solid var(--stroke);border-radius:16px;padding:18px 22px;max-width:min(92vw,640px);text-align:center;font-size:18px;color:#e7f0ff}
+  /* When in fullscreen on mobile, force desktop-like two-column layout */
+  .fs-mobile .main{grid-template-columns:720px 1fr !important}
+  .fs-mobile .toolbar .cluster{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto}
+  .fs-mobile #btnPlay{font-size:28px;padding:12px 22px}
+  /* Mobile-specific display rules */
+  /* En fullscreen móvil: solo transporte y paneles grandes visibles */
+  .fs-mobile .toolbar .cluster:nth-child(2),
+  .fs-mobile .toolbar .cluster:nth-child(3){display:none}
+  .fs-mobile .main{grid-template-columns:720px 1fr !important}
+  .fs-mobile .toolbar .cluster{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto}
+  .fs-mobile #btnPlay{font-size:28px;padding:12px 22px}
+  /* En móvil (no fullscreen) — vista Programación por defecto */
+  /* En móvil (no fullscreen) — vista Programación por defecto */
+  .mobile-program .main{display:none}
+  .mobile-program .toolbar{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  .mobile-program .toolbar .cluster{display:flex;flex-wrap:wrap;justify-content:stretch}
+  .mobile-program .toolbar .cluster:nth-child(1){order:3}
+  .mobile-program .toolbar .cluster:nth-child(2){order:1}
+  .mobile-program .toolbar .cluster:nth-child(3){order:2}
+  .mobile-program .toolbar .cluster:nth-child(1) .btn{display:none}
+  .mobile-program #btnFS{display:inline-flex;width:100%}
+  .mobile-program .chip, .mobile-program .btn{width:100%}
+  .mobile-program .legend .chip{width:auto}
+  .mobile-program .toolbar .cluster:nth-child(2),
+  .mobile-program .toolbar .cluster:nth-child(3){display:flex}
+  /* En móvil (no fullscreen) — vista Contador */
+  /* Layout de dos columnas a nivel de .wrap: izquierda = toolbar + panel izquierdo; derecha = panel derecho que sube hasta arriba */
+  .mobile-counter .wrap{grid-template-columns:1.2fr 1.1fr;grid-template-rows:auto auto 1fr auto;grid-template-areas:
+    "header header"
+    "toolbar right"
+    "left right"
+    "footer footer";gap:12px}
+  .mobile-counter header{grid-area:header}
+  .mobile-counter .toolbar{grid-area:toolbar}
+  .mobile-counter .main{display:contents}
+  .mobile-counter .main > section:first-child{grid-area:left}
+  .mobile-counter .main > section:last-child{grid-area:right;min-height:0}
+  .mobile-counter footer{grid-area:footer}
+  /* Ocultar clusters 2 y 3 en contador móvil; sólo transporte visible */
+  .mobile-counter .toolbar .cluster:nth-child(2),
+  .mobile-counter .toolbar .cluster:nth-child(3){display:none}
+  .mobile-counter .toolbar .cluster:nth-child(1) .btn{display:inline-flex}
+  .mobile-counter #btnFS{display:inline-flex}
+  /* Transporte alineado a la izquierda; Reversa y Vista programador a continuación */
+  .mobile-counter .toolbar .cluster:first-child{justify-content:flex-start;flex-wrap:wrap;gap:10px 14px}
+  .mobile-counter #btnPrev,.mobile-counter #btnPlay,.mobile-counter #btnNext{order:1}
+  .mobile-counter #btnRev{order:2}
+  .mobile-counter #btnFS{order:3}
+  /* Panel izquierdo: Episodio, Tiempo, Proporción apilados */
+  .mobile-counter .main > section:first-child{display:grid;grid-template-rows:auto auto auto 1fr;align-content:start}
+  .mobile-counter .main > section:first-child .row:nth-of-type(2){flex-direction:column;align-items:stretch;gap:12px}
+  /* Ocultar 'Cara' en contador móvil para ganar espacio */
+  .mobile-counter #kvFace{display:none !important}
+  /* Tipografías contenidas y sin recortes */
+  .mobile-counter #lblTime{white-space:nowrap;overflow:visible;text-overflow:clip;font-size:clamp(32px,6.6vw,72px)}
+  .mobile-counter #lblProp{white-space:nowrap;overflow:visible;text-overflow:clip;font-size:clamp(32px,6vw,64px)}
+  .mobile-counter .big{font-size:clamp(36px,6.8vw,76px)}
+  /* Dock arriba del gráfico y con respiro */
+  .mobile-counter #dock{margin-top:10px !important;margin-bottom:6px !important;}
+  .mobile-counter #cv{min-height:220px !important;height:auto;margin-bottom:10px}
+  /* Timeline separación */
+  .mobile-counter .timeline{margin-top:6px}
+  /* Overlay vertical (Programador) estilo base */
+  .portraitOverlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);z-index:100}
+  .portraitOverlay .box{background:rgba(15,21,34,.92);border:1px solid var(--stroke);border-radius:16px;padding:18px 22px;max-width:min(92vw,640px);text-align:center;font-size:18px;color:#e7f0ff}
+  /* ===== Ajustes solicitados ===== */
+  /* 1) Escritorio: ocultar ventanas "Material de R1/R2/R3" (sección .cols) */
+  @media (min-width: 1025px){
+    .main .cols{display:none !important}
+  }
+  /* 2) Móvil · Vista Contador: asegurar R1–R3 completos y grafo visible */
+  .mobile-counter #lblNeighbors{display:none !important} /* quitar "Mostrar caras vecinas" en móvil contador */
+  .mobile-counter section.panel{overflow:visible}
+  .mobile-counter #dock{margin-top:6px;margin-bottom:8px}
+  .mobile-counter .dockCard{padding:6px 8px}
+  .mobile-counter .dockCard .dockLetter{font-size:34px;padding:4px 8px}
+  .mobile-counter #cv{min-height:260px !important;margin-top:4px}
+  /* === Ajustes móviles solicitados (solo afectan mobile-counter) === */
+  /* 1) Mantener "Vista programador" a la derecha de Reversa y en DOS LÍNEAS */
+  .mobile-counter .toolbar{padding:10px 12px}
+  .mobile-counter .toolbar .cluster:first-child{flex-wrap:nowrap !important; gap:10px}
+  .mobile-counter #btnFS{white-space:normal; line-height:1.05; max-width:150px; word-break:normal}
+  .mobile-counter .toolbar .btn{padding:8px 12px; font-size:16px}
+  /* 2) Reaparecer "Proporción" — ganar alto reduciendo altura del toolbar y compactando dock */
+  .mobile-counter .main > section:first-child{min-height:0}
+  .mobile-counter #lblProp{display:block}
+  /* 3) R1–R3 completos y grafo más arriba */
+  .mobile-counter #dock{margin:2px 0 4px 0}
+  .mobile-counter .dockCard{padding:5px 8px}
+  .mobile-counter .dockCard .dockLetter{font-size:28px;padding:2px 8px}
+  /* subir el canvas y darle más altura útil */
+  .mobile-counter .main > section:last-child.panel{padding-top:0; display:flex; flex-direction:column; justify-content:flex-start;}
+  .mobile-counter #cv{min-height:380px !important; margin-top:0; margin-bottom:0; align-self:stretch;}
+  /* 4) Alineación izquierda coherente de labels como "Episodio" */ */
+  .mobile-counter .kv{grid-template-columns:minmax(110px,220px) 1fr}
+  /* Empujar SOLO el grafo hacia arriba en móvil (sin mover R1–R3) */
+  body.mobile-counter #cv{transform:translateY(-80px) !important;}
+  body.mobile-counter .main > section:last-child.panel{overflow:visible;}
+
+/* Dar un poquito más de aire al margen derecho del panel del grafo sin mover el canvas */
+body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-right:10px;}
+}
+
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Chacona Pentácora — 10 caras · 3 recorridos · Contador proporcional</h1>
+      <div class="sub">Tiempos por episodio basados en proporciones · Rotación y reversa conservadas</div>
+    </header>
+    <div class="toolbar panel">
+      <div class="cluster">
+        <button class="btn" id="btnPrev">⟨⟨</button>
+        <button class="btn" id="btnPlay">▶️</button>
+        <button class="btn" id="btnNext">⟩⟩</button>
+        <button class="btn" id="btnRev">↔ Reversa</button>
+        <button class="btn" id="btnFS">👁 Vista contador</button>
+      </div>
+      <div class="cluster">
+        <div class="chip">Total ciclo: <input id="totalMin" type="number" min="1" max="120" value="10" style="width:70px"> min <button class="btn" id="btnApply">Aplicar</button></div>
+        <div class="chip">Proporciones: <select id="mode">
+          <option value="custom10" selected>Secuencia 5 niveles (82,42,69,49,58,82,58,49,69,42)</option>
+          <option value="sqrt2">Alternancia √2:1 (≈70/50)</option>
+          <option value="two">Alternancia 2:1 (80/40)</option>
+        </select></div>
+        <div class="chip">Inicio episodio: 
+          <select id="startEp">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+            <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+          </select>
+        </div>
+        <div class="chip">Inicio proporción: 
+          <select id="startProp">
+            <option selected>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+            <option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+          </select>
+        </div>
+        <div class="chip"><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="reverseOrder"> Orden invertido</label></div>
+        <label class="hint"><input type="checkbox" id="chkTimeMode" checked> Usar contador</label>
+      </div>
+      <div class="cluster">
+        <div class="legend">
+          <span class="chip"><span class="dot r1"></span> R1</span>
+          <span class="chip"><span class="dot r2"></span> R2</span>
+          <span class="chip"><span class="dot r3"></span> R3</span>
+        </div>
+        <button class="btn" id="btnHelp">¿Cómo leer?</button>
+        <button class="btn" id="btnTests">Información</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <section class="panel" style="display:flex;flex-direction:column;gap:12px">
+        <div class="row" style="justify-content:space-between">
+          <div class="kv"><div class="pill">Episodio</div><div class="big" id="lblEp">1 / 10</div></div>
+          <div class="kv" id="kvFace"><div class="pill">Cara</div><div id="lblFace">(A B C)</div></div>
+        </div>
+        <div class="row" style="gap:14px;align-items:flex-end">
+          <div class="kv"><div class="pill">Tiempo episodio</div><div class="big" id="lblTime">00:00 / 00:00</div></div>
+          <div class="kv"><div class="pill">Proporción</div><div class="big" id="lblProp">#1</div></div>
+        </div>
+        <div class="bar"><div class="fill" id="barFill"></div></div>
+        <div class="cols">
+          <div class="card"><h3>Material de R1</h3><div class="bigletter r1" id="m1">A</div></div>
+          <div class="card"><h3>Material de R2</h3><div class="bigletter r2" id="m2">B</div></div>
+          <div class="card"><h3>Material de R3</h3><div class="bigletter r3" id="m3">C</div></div>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </section>
+
+      <section class="panel" style="position:relative;display:flex;flex-direction:column;min-height:0">
+        <div class="row" style="justify-content:flex-end;gap:12px;margin-bottom:6px">
+          <label id="lblNeighbors" class="hint"><input type="checkbox" id="chkNeighbors"> Mostrar caras vecinas</label>
+        </div>
+        <div class="dock" id="dock" style="margin:0 0 12px 0">
+          <div class="dockCard r1"><div class="dockLabel">R1</div><div class="dockLetter" id="dockM1">A</div></div>
+          <div class="dockCard r2"><div class="dockLabel">R2</div><div class="dockLetter" id="dockM2">B</div></div>
+          <div class="dockCard r3"><div class="dockLabel">R3</div><div class="dockLetter" id="dockM3">C</div></div>
+        </div>
+        <canvas id="cv" style="flex:1;min-height:260px"></canvas>
+      </section>
+    </div>
+
+    <div class="modal" id="helpModal" style="display:none"><div class="box" id="helpBox">
+      <h2 style="margin:0 0 8px 0;font-size:18px">Guía rápida</h2>
+      <ul>
+        <li>El campo “Total ciclo” fija los minutos totales. Pulsa “Aplicar”.</li>
+        <li>Elige el modo de proporciones. El contador recalcula.</li>
+        <li>▶️ inicia/pausa. La barra muestra el tiempo restante del episodio.</li>
+        <li>⟨⟨ / ⟩⟩ cambian de episodio manualmente.</li>
+      </ul>
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="btnCloseHelp">Cerrar</button></div>
+    </div></div>
+    </div></div>
+
+    <div class="modal" id="testsModal"><div class="box">
+      <h2>Información</h2>
+      <div id="testsOut" class="hint"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="btnCloseTests">Cerrar</button></div>
+    </div></div>
+
+    <footer class="hint" style="text-align:center">© Geometra Sónico · Chacona Pentácora</footer>
+  </div>
+
+<script>
+(function(){
+  const faces=[['A','B','C'],['A','D','E'],['A','B','D'],['B','C','E'],['A','B','E'],['C','D','E'],['A','C','D'],['B','D','E'],['B','C','D'],['A','C','E']];
+  const R={R1:['A','E','B','C','E','D','A','B','D','C'],R2:['B','D','A','E','B','C','D','E','C','A'],R3:['C','A','D','B','A','E','C','D','B','E']};
+  const letters=['A','B','C','D','E'];
+
+  const elLblEp=document.getElementById('lblEp');
+  const elLblFace=document.getElementById('lblFace');
+  const m1=document.getElementById('m1'),m2=document.getElementById('m2'),m3=document.getElementById('m3');
+  const dockM1=document.getElementById('dockM1'), dockM2=document.getElementById('dockM2'), dockM3=document.getElementById('dockM3');
+  const btnPrev=document.getElementById('btnPrev');
+  const btnNext=document.getElementById('btnNext');
+  const btnPlay=document.getElementById('btnPlay');
+  const btnRev=document.getElementById('btnRev');
+  const btnFS=document.getElementById('btnFS');
+  const btnHelp=document.getElementById('btnHelp');
+  const btnCloseHelp=document.getElementById('btnCloseHelp');
+  const helpModal=document.getElementById('helpModal');
+  const helpBox=document.getElementById('helpBox');
+  const btnTests=document.getElementById('btnTests');
+  const testsModal=document.getElementById('testsModal');
+  const testsOut=document.getElementById('testsOut');
+  const btnCloseTests=document.getElementById('btnCloseTests');
+
+  const cv=document.getElementById('cv');
+  const ctx=cv.getContext('2d');
+  const miniCv=document.getElementById('miniCv');
+  const miniCtx=miniCv?miniCv.getContext('2d'):null;
+  const fsHud=document.getElementById('fsHud');
+  const hudR1=document.getElementById('hudR1');
+  const hudR2=document.getElementById('hudR2');
+  const hudR3=document.getElementById('hudR3');
+  const totalMin=document.getElementById('totalMin');
+  const btnApply=document.getElementById('btnApply');
+  const mode=document.getElementById('mode');
+  const chkTimeMode=document.getElementById('chkTimeMode');
+  const lblTime=document.getElementById('lblTime');
+  const lblProp=document.getElementById('lblProp');
+  const barFill=document.getElementById('barFill');
+  const timeline=document.getElementById('timeline');
+  const chkNeighbors=document.getElementById('chkNeighbors');
+  const startEp=document.getElementById('startEp');
+  const startProp=document.getElementById('startProp');
+  const reverseOrder=document.getElementById('reverseOrder');
+
+  // Estado base
+  let t=0, dir=1, playing=false, last=0;
+  let focusRec=null; // 'R1' | 'R2' | 'R3' | null
+  let basePlan=[82,42,69,49,58,82,58,49,69,42];
+  let plan=[...basePlan];
+  let propMap=[1,2,3,4,5,6,7,8,9,10];
+  let durations=[...plan];
+  let remain=durations[0];
+
+  // Canvas
+  let W=0,H=0;
+  function resize(){
+    W=cv.width=cv.clientWidth*devicePixelRatio;
+    H=cv.height=cv.clientHeight*devicePixelRatio;
+    draw();
+  }
+  window.addEventListener('resize',resize);
+
+  function baseLayout(cx,cy,r){
+    const pts={};
+    const order=['A','B','C','D','E'];
+    for(let i=0;i<5;i++){
+      const ang=(-90+i*72)*Math.PI/180;
+      const L=order[i];
+      pts[L]={x:cx+r*Math.cos(ang),y:cy+r*Math.sin(ang)}
+    }
+    return pts;
+  }
+  function pathTriangle(a,b,c){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath()}
+  function drawVertex(p,L){ctx.beginPath();ctx.fillStyle='#d7e3ff';ctx.arc(p.x,p.y,7*devicePixelRatio,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0b0f14';ctx.font=`${14*devicePixelRatio}px ui-monospace,SFMono-Regular,Menlo,Monaco,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(L,p.x,p.y+0.5)}
+  function drawMarker(p,color,label,recKey){
+    const focused = !focusRec || focusRec===recKey;
+    const size = (focused? 12:10)*devicePixelRatio;
+    const r = (focused? 14:9)*devicePixelRatio;
+    ctx.globalAlpha = focused? 1: 0.35;
+    ctx.shadowColor=color; ctx.shadowBlur=focused? 16*devicePixelRatio: 8*devicePixelRatio;
+    ctx.beginPath(); ctx.fillStyle=color; ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0; ctx.globalAlpha=1;
+    ctx.fillStyle='#06101f';
+    ctx.font=`bold ${size}px system-ui`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(label,p.x,p.y);
+  }
+
+  function buildTimeline(){
+    timeline.innerHTML='';
+    for(let i=0;i<10;i++){
+      const d=document.createElement('div');
+      d.className='dotStep';
+      d.textContent=(i+1);
+      d.onclick=()=>{setEpisode(i)};
+      timeline.appendChild(d);
+    }
+    updateTimelineActive();
+  }
+  function updateTimelineActive(){[...timeline.children].forEach((el,idx)=>el.classList.toggle('active',idx===t))}
+  function hhmmss(s){s=Math.max(0,Math.floor(s));const m=Math.floor(s/60),r=s%60;return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`}
+
+  function setEpisode(i){t=((i%10)+10)%10;remain=durations[t];updateLabels();draw();}
+  function updateLabels(){
+    elLblEp.textContent=(t+1)+' / 10';
+    elLblFace.textContent='('+faces[t].join(' ')+')';
+    m1.textContent=R.R1[t]; m2.textContent=R.R2[t]; m3.textContent=R.R3[t];
+    dockM1.textContent=R.R1[t]; dockM2.textContent=R.R2[t]; dockM3.textContent=R.R3[t];
+    if(hudR1){ hudR1.textContent=R.R1[t]; hudR2.textContent=R.R2[t]; hudR3.textContent=R.R3[t]; }
+    lblTime.textContent=`${hhmmss(Math.ceil(remain))} / ${hhmmss(Math.round(durations[t]))}`;
+    barFill.style.width=`${100*(1-(remain/durations[t]))}%`;
+    lblProp.textContent=`#${propMap[t]}`;
+    updateTimelineActive();
+  }
+
+  function rotate(arr,k){const n=arr.length;const r=((k%n)+n)%n;return arr.slice(r).concat(arr.slice(0,r))}
+  function recalcDurations(){
+    const total=parseFloat(totalMin.value)*60;
+    let w;
+    if(mode.value==='custom10'){
+      w=[...basePlan];
+    }else if(mode.value==='sqrt2'){
+      const a=1.41421356237,b=1/a;w=[];for(let i=0;i<10;i++) w.push(i%2?b:a);
+    }else{ // 2:1
+      w=[];for(let i=0;i<10;i++) w.push(i%2?1:2);
+    }
+    let order=w.slice();
+    let pmap=[1,2,3,4,5,6,7,8,9,10];
+    if(reverseOrder.checked){order.reverse();pmap.reverse();}
+    const desired=parseInt(startProp.value,10);
+    const idx=pmap.indexOf(desired);
+    const shift=(idx>=0?idx:0);
+    order=rotate(order,shift);
+    pmap=rotate(pmap,shift);
+    plan=order; propMap=pmap;
+    const sum=plan.reduce((a,b)=>a+b,0);
+    durations=plan.map(x=>total*x/sum);
+    remain=durations[t];
+    updateLabels();
+    buildTimeline();
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    const pts=baseLayout(W/2,H/2,Math.min(W,H)*0.28);
+    if(chkNeighbors.checked){
+      const prev=(t+9)%10,next=(t+1)%10;
+      ctx.globalAlpha=0.18;ctx.fillStyle='#c1c9ff';ctx.strokeStyle='#2a3b5f';ctx.lineWidth=2;
+      [prev,next].forEach(ep=>{const tri=faces[ep].map(L=>pts[L]);pathTriangle(tri[0],tri[1],tri[2]);ctx.fill();ctx.stroke()});
+      ctx.globalAlpha=1;
+    }
+    const tri=faces[t].map(L=>pts[L]);
+    ctx.globalAlpha=0.22;ctx.fillStyle='#c1c9ff';pathTriangle(tri[0],tri[1],tri[2]);ctx.fill();
+    ctx.globalAlpha=0.9;ctx.strokeStyle='#2a3b5f';ctx.lineWidth=3;pathTriangle(tri[0],tri[1],tri[2]);ctx.stroke();
+    ctx.globalAlpha=1;
+    for(const L of letters) drawVertex(pts[L],L);
+    drawMarker(pts[R.R1[t]],'#73c2ff','R1','R1');
+    drawMarker(pts[R.R2[t]],'#ffb14a','R2','R2');
+    drawMarker(pts[R.R3[t]],'#7cffcb','R3','R3');
+    drawMini();
+  }
+  function drawMini(){
+    if(!miniCtx) return;
+    miniCtx.clearRect(0,0,miniCv.width,miniCv.height);
+    const scale=miniCv.width; const cx=scale*0.5, cy=scale*0.5; const r=scale*0.33;
+    const pts=baseLayout(cx,cy,r);
+    const tri=faces[t].map(L=>pts[L]);
+    miniCtx.globalAlpha=0.22; miniCtx.fillStyle='#c1c9ff';
+    miniCtx.beginPath(); miniCtx.moveTo(tri[0].x,tri[0].y); miniCtx.lineTo(tri[1].x,tri[1].y); miniCtx.lineTo(tri[2].x,tri[2].y); miniCtx.closePath(); miniCtx.fill();
+    miniCtx.globalAlpha=0.9; miniCtx.strokeStyle='#2a3b5f'; miniCtx.lineWidth=2; miniCtx.stroke(); miniCtx.globalAlpha=1;
+    miniCtx.fillStyle='#d7e3ff';
+    for(const L of letters){ const p=pts[L]; miniCtx.beginPath(); miniCtx.arc(p.x,p.y,4,0,Math.PI*2); miniCtx.fill(); }
+  }
+
+  // Temporizador
+  function stepTimer(dt){
+    if(!playing) return;
+    remain-=dt;
+    if(remain<=0){
+      t=(t+(dir===1?1:9))%10;
+      remain+=durations[t];
+      updateLabels(); draw(); ;
+    }else{
+      updateLabels();
+    }
+  }
+
+  // Eventos
+  btnPrev.onclick=()=>{t=(t+9)%10;remain=durations[t];updateLabels();draw();};
+  btnNext.onclick=()=>{t=(t+1)%10;remain=durations[t];updateLabels();draw();};
+  btnPlay.onclick=()=>{ playing=!playing; btnPlay.textContent=playing?'⏸️':'▶️' };
+  btnRev.onclick=()=>{ dir*=-1; btnRev.textContent=dir===1?'↔ Reversa':'↔ Directo' };
+  btnHelp.onclick=()=>{ helpModal.style.display='grid'; };
+  btnCloseHelp.onclick=()=>{ helpModal.style.display='none'; };
+  helpModal.addEventListener('click', (e)=>{ if(e.target===helpModal) helpModal.style.display='none'; });
+  const wrap=document.querySelector('.wrap');
+  function updateFSBtn(){
+    if(isMobile()){
+      btnFS.textContent = document.body.classList.contains('mobile-counter') ? '↩ Vista programador' : '👁 Vista contador';
+    } else {
+      btnFS.textContent = document.fullscreenElement ? '⤢ Salir pantalla completa' : '⛶ Pantalla completa';
+    }
+  }
+  /* FS handler set below for mobile/desktop */
+  // enhanced fullscreen with landscape lock on mobile
+  const isMobile=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isPortrait=()=>window.matchMedia('(orientation: portrait)').matches;
+  const rotateOverlay=document.getElementById('rotateOverlay');
+  const portraitOverlay=document.getElementById('portraitOverlay');
+  async function enterFS(){ if(wrap.requestFullscreen) await wrap.requestFullscreen(); try{ await screen.orientation.lock('landscape'); }catch(_){} applyFSState(); }
+  async function exitFS(){ try{ screen.orientation.unlock && screen.orientation.unlock(); }catch(_){} if(document.fullscreenElement) await document.exitFullscreen(); applyFSState(); }
+  function applyFSState(){
+    const fs=!!document.fullscreenElement; const mobile=isMobile(); const portrait=isPortrait();
+    document.body.classList.toggle('fs-mobile', fs && mobile);
+    // Contador: exigir horizontal
+    if(fs && mobile){ rotateOverlay && (rotateOverlay.style.display = (document.body.classList.contains('mobile-counter') && portrait) ? 'grid' : 'none'); }
+    else { rotateOverlay && (rotateOverlay.style.display='none'); }
+    // Programador: exigir vertical
+    if(mobile && document.body.classList.contains('mobile-program')){
+      portraitOverlay && (portraitOverlay.style.display = portrait ? 'none' : 'grid');
+    } else { portraitOverlay && (portraitOverlay.style.display='none'); }
+    updateFSBtn();
+  }
+  function updateMobileView(){
+    const mobile=isMobile(), portrait=isPortrait();
+    const isCounter=document.body.classList.contains('mobile-counter');
+    const isFS=document.body.classList.contains('fs-mobile');
+    // Overlay horizontal para contador
+    if(mobile && (!isFS || isFS) && isCounter){ rotateOverlay && (rotateOverlay.style.display = portrait ? 'grid' : 'none'); }
+    else { rotateOverlay && (rotateOverlay.style.display='none'); }
+    // Overlay vertical para programador
+    if(mobile && document.body.classList.contains('mobile-program')){ portraitOverlay && (portraitOverlay.style.display = portrait ? 'none' : 'grid'); }
+    else { portraitOverlay && (portraitOverlay.style.display='none'); }
+    resize();
+  }
+  btnFS.onclick=()=>{
+    if(isMobile()){
+      const goProgram = async ()=>{
+        document.body.classList.remove('mobile-counter');
+        document.body.classList.add('mobile-program');
+        btnFS.textContent='👁 Vista contador';
+        await exitFS();
+        try{ if(screen.orientation && screen.orientation.lock) await screen.orientation.lock('portrait'); }catch(_){ }
+        updateMobileView();
+      };
+      const goCounter = async ()=>{
+        document.body.classList.remove('mobile-program');
+        document.body.classList.add('mobile-counter');
+        btnFS.textContent='↩ Vista programador';
+        try{ if(wrap.requestFullscreen) await wrap.requestFullscreen(); }catch(_){}
+        try{ if(screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); }catch(_){}
+        applyFSState(); updateMobileView();
+      };
+      if(document.body.classList.contains('mobile-program')) goCounter();
+      else if(document.body.classList.contains('mobile-counter')) goProgram();
+      else { document.body.classList.add('mobile-program'); btnFS.textContent='👁 Vista contador'; updateMobileView(); }
+    }else{
+      if(!document.fullscreenElement) enterFS(); else exitFS();
+    }
+  };
+  document.addEventListener('fullscreenchange', applyFSState);
+  window.addEventListener('orientationchange', ()=>{applyFSState(); updateMobileView();});
+  window.addEventListener('resize', ()=>{applyFSState(); updateMobileView();});
+
+  btnApply.onclick=()=>{ setEpisode(parseInt(startEp.value,10)-1); recalcDurations(); };
+  mode.onchange=()=>recalcDurations();
+  chkTimeMode.onchange=()=>{ const show=chkTimeMode.checked; document.querySelector('.bar').style.display=show?'block':'none'; const timeRow=document.getElementById('lblTime').parentElement; timeRow.style.display=show?'grid':'none'; };
+  startEp.onchange=()=>{ const v=parseInt(startEp.value,10)||1; setEpisode(v-1); };
+  startProp.onchange=()=>{ recalcDurations(); };
+  reverseOrder.onchange=()=>recalcDurations();
+  function isTypingTarget(el){return el && (el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='TEXTAREA'||el.isContentEditable)}
+  document.addEventListener('keydown', (e)=>{
+    if(isTypingTarget(e.target)) return;
+    if(e.code==='Space'){ e.preventDefault(); btnPlay.click(); }
+    else if(e.code==='ArrowRight' || e.code==='ArrowUp'){ e.preventDefault(); btnNext.click(); }
+    else if(e.code==='ArrowLeft' || e.code==='ArrowDown'){ e.preventDefault(); btnPrev.click(); }
+  });
+  
+
+  function loop(ts){ if(!last) last=ts; const dt=(ts-last)/1000; last=ts; stepTimer(dt); requestAnimationFrame(loop) }
+
+  // Tests
+  function approx(a,b,eps=1e-6){return Math.abs(a-b)<eps}
+  function showInfo(){
+    const out=[];
+    out.push('<div class="hint" style="margin-bottom:8px">Descripción de los controles y lecturas del contador.</div>');
+    out.push('<h3 style="margin:10px 0 6px 0">Parámetros de programación</h3>');
+    out.push('<ul>');
+    out.push('<li><b>Total ciclo</b>: minutos totales de la obra. Pulsa <i>Aplicar</i> para recalcular duraciones.</li>');
+    out.push('<li><b>Proporciones</b>: secuencia que define el peso temporal de cada episodio (#1 a #10).</li>');
+    out.push('<li><b>Inicio episodio</b>: episodio desde el que parte la ejecución (mueve el 1/10, 2/10, ...).</li>');
+    out.push('<li><b>Inicio proporción</b>: proporción (#n) que se asigna al primer episodio que suena; desplaza el anclaje temporal sin mover los episodios.</li>');
+    out.push('<li><b>Orden invertido</b>: invierte la serie de proporciones antes de mapearla (no cambia la dirección de reproducción).</li>');
+    out.push('<li><b>Usar contador</b>: muestra/oculta el temporizador grande y la barra de progreso.</li>');
+    out.push('</ul>');
+    out.push('<h3 style="margin:10px 0 6px 0">Controles de ejecución</h3>');
+    out.push('<ul>');
+    out.push('<li><b>⟨⟨ / ⟩⟩</b>: retrocede/avanza episodio manualmente.</li>');
+    out.push('<li><b>▶️ / ⏸️</b>: iniciar/pausar.</li>');
+    out.push('<li><b>↔ Reversa</b>: cambia la dirección de reproducción en vivo (hacia atrás/adelante) sin alterar las proporciones asignadas.</li>');
+    out.push('<li><b>Vista programador</b> / <b>Vista contador</b>: alterna entre configuración vertical (móvil) y ejecución a pantalla completa horizontal.</li>');
+    out.push('</ul>');
+    out.push('<h3 style="margin:10px 0 6px 0">Lecturas en pantalla</h3>');
+    out.push('<ul>');
+    out.push('<li><b>Episodio</b>: muestra el índice actual (p. ej., 1 / 10).</li>');
+    out.push('<li><b>Tiempo episodio</b>: tiempo restante del episodio actual / duración total de ese episodio.</li>');
+    out.push('<li><b>Proporción</b>: etiqueta <i>#n</i> correspondiente a la proporción aplicada a este episodio.</li>');
+    out.push('<li><b>Línea de episodios</b>: los numeritos redondos; puedes tocar uno para saltar a ese episodio.</li>');
+    out.push('<li><b>R1 · R2 · R3</b>: letras de material asignadas a cada recorrido en el episodio actual.</li>');
+    out.push('<li><b>Grafo del pentácoro</b>: triángulo activo de la cara y marcadores R1/R2/R3 en sus vértices.</li>');
+    out.push('</ul>');
+    testsOut.innerHTML = out.join('');
+    testsModal.style.display='grid';
+  }
+  btnTests.onclick=showInfo; btnCloseTests.onclick=()=>testsModal.style.display='none';
+
+  function init(){
+    buildTimeline();
+    setEpisode(0);
+    recalcDurations();
+    updateFSBtn();
+    resize();
+    // Estado inicial móvil: Programación vertical
+    if(isMobile()){
+      document.body.classList.add('mobile-program');
+      document.body.classList.remove('mobile-counter');
+      btnFS.textContent='👁 Vista contador';
+      updateMobileView();
+      // Intento de bloqueo vertical tras el primer gesto (sin afectar escritorio)
+      const tryPortrait = async()=>{ try{ if(screen.orientation && screen.orientation.lock) await screen.orientation.lock('portrait'); }catch(_){} };
+      const firstGesture = ()=>{
+        if(document.body.classList.contains('mobile-program')) tryPortrait();
+        window.removeEventListener('click', firstGesture);
+        window.removeEventListener('touchstart', firstGesture);
+      };
+      window.addEventListener('click', firstGesture, {passive:true});
+      window.addEventListener('touchstart', firstGesture, {passive:true});
+    }
+    // Foco por clic en chips HUD y dock
+    const hudChips=document.querySelectorAll('.fs-hud .chip');
+    hudChips.forEach((chip,idx)=>{
+      const key= idx===0?'R1': idx===1?'R2':'R3';
+      chip.style.cursor='pointer';
+      chip.addEventListener('click',()=>{ focusRec = (focusRec===key? null : key); draw(); });
+    });
+    const dockCards={R1:document.querySelector('.dockCard.r1'),R2:document.querySelector('.dockCard.r2'),R3:document.querySelector('.dockCard.r3')};
+    Object.entries(dockCards).forEach(([key,el])=>{ if(el){ el.style.cursor='pointer'; el.addEventListener('click',()=>{ focusRec = (focusRec===key? null : key); draw(); }); }});
+  }
+  init(); requestAnimationFrame(loop);
+})();
+</script>
+  <div id="rotateOverlay" class="rotateOverlay"><div class="box">Gira tu dispositivo para continuar en <b>modo horizontal</b>. La vista de pantalla completa en móvil se muestra sólo en paisaje.
