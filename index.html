@@ -220,6 +220,36 @@
 body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-right:10px;}
 }
 
+
+/* Barra de progreso: vista móvil del intérprete. */
+body.mobile-counter .main > section:first-child.panel {
+  display:flex !important; flex-direction:column; gap:8px !important;
+  min-width:0; padding:10px; justify-content:flex-start;
+}
+body.mobile-counter .main > section:first-child .row { flex:0 0 auto; }
+body.mobile-counter .main > section:first-child .row:nth-of-type(2) { gap:6px; }
+body.mobile-counter .main > section:first-child .bar {
+  flex:0 0 18px; height:18px; min-height:18px; width:100%;
+  border-color:#536c92; margin:2px 0 4px;
+}
+body.mobile-counter .main > section:first-child .cols { display:none !important; }
+body.mobile-counter .main > section:first-child .timeline { flex:0 0 auto; gap:5px; margin-top:2px; }
+body.mobile-counter .main > section:first-child .kv {
+  width:100%; min-width:0; grid-template-columns:minmax(84px, 34%) minmax(0,1fr); gap:6px;
+}
+body.mobile-counter .main > section:first-child .pill { font-size:clamp(10px,1.65vw,15px); padding:5px 7px; }
+body.mobile-counter #lblEp { font-size:clamp(24px,4.5vw,48px); }
+body.mobile-counter #lblTime { font-size:clamp(18px,3.5vw,40px); }
+body.mobile-counter #lblProp { font-size:clamp(22px,4vw,44px); }
+@media (orientation:landscape) and (max-height:420px){
+  body.mobile-counter .wrap { padding:8px; gap:6px; }
+  body.mobile-counter .toolbar { padding:3px 0; }
+  body.mobile-counter .main > section:first-child.panel { gap:5px !important; padding:8px; }
+  body.mobile-counter .main > section:first-child .row:nth-of-type(2) { gap:4px; }
+  body.mobile-counter .main > section:first-child .timeline { gap:4px; }
+  body.mobile-counter .main > section:first-child .dotStep { width:20px;height:20px;font-size:11px; }
+}
+
 </style>
 </head>
 <body>
@@ -369,6 +399,8 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
 
   // Estado base
   let t=0, dir=1, playing=false, last=0;
+  let started=false, finished=false;
+  const completed=new Set();
   let focusRec=null; // 'R1' | 'R2' | 'R3' | null
   let basePlan=[82,42,69,49,58,82,58,49,69,42];
   let plan=[...basePlan];
@@ -417,35 +449,77 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
       const d=document.createElement('div');
       d.className='dotStep';
       d.textContent=(i+1);
-      d.onclick=()=>{setEpisode(i)};
+      d.onclick=()=>{selectEpisode(i)};
       timeline.appendChild(d);
     }
     updateTimelineActive();
   }
-  function updateTimelineActive(){[...timeline.children].forEach((el,idx)=>el.classList.toggle('active',idx===t))}
+  function updateTimelineActive(){[...timeline.children].forEach((el,idx)=>{
+    el.classList.toggle('active',idx===t);
+    el.classList.toggle('comp',completed.has(idx));
+  })}
+  const wrapEpisode=i=>((i%10)+10)%10;
+  function configuredStart(){return wrapEpisode((parseInt(startEp.value,10)||1)-1)}
+  function updatePlay(){
+    btnPlay.textContent=playing?'⏸️':finished?'↻':'▶️';
+    btnPlay.title=finished?'Iniciar un nuevo ciclo':playing?'Pausar':'Iniciar / continuar';
+  }
+  function resetCycle(){
+    playing=false; started=false; finished=false; completed.clear();
+    t=configuredStart(); remain=durations[t];
+    updatePlay(); updateLabels(); draw();
+  }
+  function finishCycle(){
+    playing=false; finished=true; remain=0;
+    updatePlay(); updateLabels(); draw();
+  }
+  function nextUncompleted(direction){
+    for(let k=1;k<=10;k++){
+      const candidate=wrapEpisode(t+k*direction);
+      if(!completed.has(candidate)&&candidate!==t) return candidate;
+    }
+    return null;
+  }
+  function selectEpisode(i){
+    i=wrapEpisode(i);
+    if(!started||finished){startEp.value=String(i+1);recalcDurations();return;}
+    if(i===t||completed.has(i)) return;
+    // Un salto manual termina el episodio actual anticipadamente.
+    completed.add(t);setEpisode(i);
+  }
+  function manualStep(direction){
+    if(!started||finished){selectEpisode(t+direction);return;}
+    completed.add(t);
+    const next=nextUncompleted(direction);
+    if(next===null){finishCycle();return;}
+    setEpisode(next);
+  }
   function hhmmss(s){s=Math.max(0,Math.floor(s));const m=Math.floor(s/60),r=s%60;return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`}
 
   function setEpisode(i){t=((i%10)+10)%10;remain=durations[t];updateLabels();draw();}
   function updateLabels(){
-    elLblEp.textContent=(t+1)+' / 10';
+    elLblEp.textContent=finished?'Fin · 10 / 10':(t+1)+' / 10';
     elLblFace.textContent='('+faces[t].join(' ')+')';
     m1.textContent=R.R1[t]; m2.textContent=R.R2[t]; m3.textContent=R.R3[t];
     dockM1.textContent=R.R1[t]; dockM2.textContent=R.R2[t]; dockM3.textContent=R.R3[t];
     if(hudR1){ hudR1.textContent=R.R1[t]; hudR2.textContent=R.R2[t]; hudR3.textContent=R.R3[t]; }
     lblTime.textContent=`${hhmmss(Math.ceil(remain))} / ${hhmmss(Math.round(durations[t]))}`;
-    barFill.style.width=`${100*(1-(remain/durations[t]))}%`;
+    barFill.style.width=`${100*Math.max(0,Math.min(1,1-remain/durations[t]))}%`;
     lblProp.textContent=`#${propMap[t]}`;
     updateTimelineActive();
   }
 
   function rotate(arr,k){const n=arr.length;const r=((k%n)+n)%n;return arr.slice(r).concat(arr.slice(0,r))}
   function recalcDurations(){
-    const total=parseFloat(totalMin.value)*60;
+    const minutes=Number(totalMin.value);
+    const safeMinutes=Number.isFinite(minutes)&&minutes>=1&&minutes<=120?minutes:10;
+    totalMin.value=String(safeMinutes);
+    const total=safeMinutes*60;
     let w;
     if(mode.value==='custom10'){
       w=[...basePlan];
     }else if(mode.value==='sqrt2'){
-      const a=1.41421356237,b=1/a;w=[];for(let i=0;i<10;i++) w.push(i%2?b:a);
+      w=[];for(let i=0;i<10;i++) w.push(i%2?1:Math.SQRT2);
     }else{ // 2:1
       w=[];for(let i=0;i<10;i++) w.push(i%2?1:2);
     }
@@ -457,12 +531,18 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
     const shift=(idx>=0?idx:0);
     order=rotate(order,shift);
     pmap=rotate(pmap,shift);
-    plan=order; propMap=pmap;
+    // Anclar la proporción elegida al episodio de inicio, con mapeo
+    // horario independiente de la dirección de lectura y de la reversa.
+    const anchor=configuredStart();
+    plan=Array(10); propMap=Array(10);
+    for(let i=0;i<10;i++){
+      const ep=wrapEpisode(anchor+i);
+      plan[ep]=order[i];propMap[ep]=pmap[i];
+    }
     const sum=plan.reduce((a,b)=>a+b,0);
     durations=plan.map(x=>total*x/sum);
-    remain=durations[t];
-    updateLabels();
     buildTimeline();
+    resetCycle();
   }
 
   function draw(){
@@ -499,21 +579,28 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
 
   // Temporizador
   function stepTimer(dt){
-    if(!playing) return;
-    remain-=dt;
-    if(remain<=0){
-      t=(t+(dir===1?1:9))%10;
-      remain+=durations[t];
-      updateLabels(); draw(); ;
-    }else{
-      updateLabels();
+    if(!playing||!Number.isFinite(dt)||dt<=0) return;
+    // Conservar el excedente de tiempo incluso si se retrasa un frame.
+    while(playing&&dt>=remain){
+      dt-=remain;
+      completed.add(t);
+      const next=nextUncompleted(dir);
+      if(next===null){finishCycle();return;}
+      t=next; remain=durations[t];
+      draw();
     }
+    if(playing){remain-=dt;updateLabels();}
   }
 
   // Eventos
-  btnPrev.onclick=()=>{t=(t+9)%10;remain=durations[t];updateLabels();draw();};
-  btnNext.onclick=()=>{t=(t+1)%10;remain=durations[t];updateLabels();draw();};
-  btnPlay.onclick=()=>{ playing=!playing; btnPlay.textContent=playing?'⏸️':'▶️' };
+  btnPrev.onclick=()=>manualStep(-1);
+  btnNext.onclick=()=>manualStep(1);
+  btnPlay.onclick=()=>{
+    if(finished) resetCycle();
+    playing=!playing;
+    if(playing){started=true;last=performance.now();}
+    updatePlay();
+  };
   btnRev.onclick=()=>{ dir*=-1; btnRev.textContent=dir===1?'↔ Reversa':'↔ Directo' };
   btnHelp.onclick=()=>{ helpModal.style.display='grid'; };
   btnCloseHelp.onclick=()=>{ helpModal.style.display='none'; };
@@ -587,10 +674,10 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
   window.addEventListener('orientationchange', ()=>{applyFSState(); updateMobileView();});
   window.addEventListener('resize', ()=>{applyFSState(); updateMobileView();});
 
-  btnApply.onclick=()=>{ setEpisode(parseInt(startEp.value,10)-1); recalcDurations(); };
+  btnApply.onclick=()=>recalcDurations();
   mode.onchange=()=>recalcDurations();
   chkTimeMode.onchange=()=>{ const show=chkTimeMode.checked; document.querySelector('.bar').style.display=show?'block':'none'; const timeRow=document.getElementById('lblTime').parentElement; timeRow.style.display=show?'grid':'none'; };
-  startEp.onchange=()=>{ const v=parseInt(startEp.value,10)||1; setEpisode(v-1); };
+  startEp.onchange=()=>recalcDurations();
   startProp.onchange=()=>{ recalcDurations(); };
   reverseOrder.onchange=()=>recalcDurations();
   function isTypingTarget(el){return el && (el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='TEXTAREA'||el.isContentEditable)}
@@ -614,15 +701,15 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
     out.push('<li><b>Total ciclo</b>: minutos totales de la obra. Pulsa <i>Aplicar</i> para recalcular duraciones.</li>');
     out.push('<li><b>Proporciones</b>: secuencia que define el peso temporal de cada episodio (#1 a #10).</li>');
     out.push('<li><b>Inicio episodio</b>: episodio desde el que parte la ejecución (mueve el 1/10, 2/10, ...).</li>');
-    out.push('<li><b>Inicio proporción</b>: proporción (#n) que se asigna al primer episodio que suena; desplaza el anclaje temporal sin mover los episodios.</li>');
+    out.push('<li><b>Inicio proporción</b>: proporción (#n) asignada al episodio de inicio; las demás se distribuyen en sentido horario, independientemente del sentido de lectura.</li>');
     out.push('<li><b>Orden invertido</b>: invierte la serie de proporciones antes de mapearla (no cambia la dirección de reproducción).</li>');
     out.push('<li><b>Usar contador</b>: muestra/oculta el temporizador grande y la barra de progreso.</li>');
     out.push('</ul>');
     out.push('<h3 style="margin:10px 0 6px 0">Controles de ejecución</h3>');
     out.push('<ul>');
-    out.push('<li><b>⟨⟨ / ⟩⟩</b>: retrocede/avanza episodio manualmente.</li>');
-    out.push('<li><b>▶️ / ⏸️</b>: iniciar/pausar.</li>');
-    out.push('<li><b>↔ Reversa</b>: cambia la dirección de reproducción en vivo (hacia atrás/adelante) sin alterar las proporciones asignadas.</li>');
+    out.push('<li><b>⟨⟨ / ⟩⟩</b>: retrocede/avanza manualmente. Antes de iniciar, selecciona el comienzo; durante el ciclo, cierra anticipadamente el episodio actual y pasa a otro no recorrido.</li>');
+    out.push('<li><b>▶️ / ⏸️</b>: iniciar/pausar; al completar los diez episodios se detiene. ↻ inicia un nuevo ciclo.</li>');
+    out.push('<li><b>↔ Reversa</b>: cambia la dirección de reproducción en vivo sin alterar las proporciones asignadas; el siguiente episodio será el primero aún no recorrido en esa dirección.</li>');
     out.push('<li><b>Vista programador</b> / <b>Vista contador</b>: alterna entre configuración vertical (móvil) y ejecución a pantalla completa horizontal.</li>');
     out.push('</ul>');
     out.push('<h3 style="margin:10px 0 6px 0">Lecturas en pantalla</h3>');
@@ -630,7 +717,7 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
     out.push('<li><b>Episodio</b>: muestra el índice actual (p. ej., 1 / 10).</li>');
     out.push('<li><b>Tiempo episodio</b>: tiempo restante del episodio actual / duración total de ese episodio.</li>');
     out.push('<li><b>Proporción</b>: etiqueta <i>#n</i> correspondiente a la proporción aplicada a este episodio.</li>');
-    out.push('<li><b>Línea de episodios</b>: los numeritos redondos; puedes tocar uno para saltar a ese episodio.</li>');
+    out.push('<li><b>Línea de episodios</b>: los numeritos redondos; puedes tocar uno para saltar a ese episodio. Un contorno discontinuo indica un episodio completado.</li>');
     out.push('<li><b>R1 · R2 · R3</b>: letras de material asignadas a cada recorrido en el episodio actual.</li>');
     out.push('<li><b>Grafo del pentácoro</b>: triángulo activo de la cara y marcadores R1/R2/R3 en sus vértices.</li>');
     out.push('</ul>');
@@ -674,4 +761,6 @@ body.mobile-counter .main > section:last-child.panel{padding-left:10px;padding-r
   init(); requestAnimationFrame(loop);
 })();
 </script>
-  <div id="rotateOverlay" class="rotateOverlay"><div class="box">Gira tu dispositivo para continuar en <b>modo horizontal</b>. La vista de pantalla completa en móvil se muestra sólo en paisaje.
+  <div id="rotateOverlay" class="rotateOverlay"><div class="box">Gira tu dispositivo para continuar en <b>modo horizontal</b>. La vista de pantalla completa en móvil se muestra sólo en paisaje.</div></div>
+</body>
+</html>
